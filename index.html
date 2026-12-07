@@ -1,7 +1,510 @@
-{
-  "canvas": {
-    "title": "LaundryDB - Admin Dashboard UI/UX",
-    "language": "HTML",
-    "query": "Buatlah Single Page Web Application (SPA) untuk Admin Dashboard 'LaundryDB - Sistem Informasi Pelayanan Laundry' dengan gaya UI/UX pastel minimalis (background warm nude #FAF6F0, aksen dusty rose #9C7170, kartu putih rounded corners, sidebar pastel) yang 100% PERSIS SAMA secara tata letak dan estetika seperti gambar papan UI acuan. Semua data di dalam antarmuka HARUS MURNI MENGGUNAKAN DATA SQL LaundryDB berikut: 1. Data Pelanggan: Hans (081234567801), Elsa (081234567802), Ana (081234567803), Olaf (081234567804), Steven (081234567805). 2. Data Layanan (dikategorikan sebagai Produk Layanan): Cuci Kering (Rp 5.000/Kg, Estimasi 2 hari), Cuci Setrika (Rp 7.000/Kg, Estimasi 3 hari), Cuci Express (Rp 10.000/Kg, Estimasi 1 hari), Setrika Saja (Rp 4.000/Kg, Estimasi 2 hari), Cuci Bed Cover (Rp 12.000/Kg, Estimasi 3 hari). 3. Data Transaksi (Pesanan): Transaksi #1 (Hans, Cuci Kering 3kg, Rp 15.000, Status: Selesai), Transaksi #2 (Elsa, Cuci Setrika 4kg, Rp 28.000, Status: Diproses), Transaksi #3 (Ana, Cuci Express 2kg, Rp 20.000, Status: Menunggu), Transaksi #4 (Olaf, Setrika Saja 5kg, Rp 20.000, Status: Sudah Diambil), Transaksi #5 (Steven, Cuci Bed Cover 2kg, Rp 24.000, Status: Selesai). 4. Data Pembayaran: Pembayaran Transaksi #1 (Tunai Rp 15.000), #2 (Transfer Rp 28.000), #3 (QRIS Rp 20.000), #4 (Tunai Rp 20.000), #5 (Transfer Rp 24.000). 5. Data Pengguna (Admin): Admin Laundry (Username: admin, Role: Admin), Kasir Laundry (Username: kasir, Role: Kasir). 6. Dashboard Stats: Total Layanan: 5, Total Pelanggan: 5, Total Transaksi: 5, Total Pendapatan: Rp 107.000,00 (sesuai SUM JumlahBayar SQL). Fitur navigasi sidebar (Dashboard, Layanan, Pelanggan, Transaksi, Pembayaran, Laporan, Pengguna), modal detail, filter search, dan toast notification harus interaktif dan bisa disematkan ke Google Sites."
-  }
-}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laundry_GMSK — Dashboard Operasional</title>
+  <style>
+    :root {
+      --bg: #f4f7fb; --sidebar: #0f4c81; --sidebar-active: #1d70b8;
+      --text-main: #1e293b; --text-muted: #64748b;
+      --accent: #00a896; --accent-hover: #008c7d;
+      --white: #ffffff; --border: #e2e8f0;
+      --radius: 10px; --shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+      --st-diterima: #e0f2fe; --c-diterima: #0369a1;
+      --st-dicuci: #fef3c7; --c-dicuci: #92400e;
+      --st-selesai: #dcfce7; --c-selesai: #166534;
+      --st-diambil: #ede9fe; --c-diambil: #5b21b6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text-main); display: flex; min-height: 100vh; font-size: 14px; }
+
+    /* Sidebar */
+    .sidebar { width: 260px; background: var(--sidebar); color: var(--white); padding: 20px; display: flex; flex-direction: column; flex-shrink: 0; }
+    .logo { font-size: 1.25rem; font-weight: 700; margin-bottom: 40px; display: block; color: var(--white); text-decoration: none; }
+    .nav-item { padding: 12px 16px; color: #cbd5e1; text-decoration: none; border-radius: var(--radius); margin-bottom: 8px; font-weight: 500; display: flex; align-items: center; gap: 10px; transition: 0.2s; }
+    .nav-item:hover { background: var(--sidebar-active); color: var(--white); }
+    .nav-item.active { background: var(--sidebar-active); color: var(--white); font-weight: 600; }
+    .nav-icon { width: 20px; height: 20px; opacity: 0.8; }
+
+    /* Main Content */
+    .main-content { flex-grow: 1; display: flex; flex-direction: column; overflow: hidden; }
+    header { background: var(--white); border-bottom: 1px solid var(--border); padding: 20px 30px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); }
+    header h1 { font-size: 1.25rem; }
+    .header-user { display: flex; align-items: center; gap: 15px; font-weight: 500; color: var(--text-main); }
+    .avatar { width: 40px; height: 40px; background: #e2e8f0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--sidebar); }
+
+    /* Dashboard Views */
+    .content-view { padding: 30px; overflow-y: auto; display: none; }
+    .content-view.active { display: block; }
+    .view-header { margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; gap: 15px; }
+    .view-title { font-size: 1.1rem; }
+
+    /* Cards */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-bottom: 30px; }
+    .stat-card { background: var(--white); padding: 20px; border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+    .stat-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+    .stat-value { font-size: 1.5rem; font-weight: 700; color: var(--sidebar); }
+    .stat-change { font-size: 0.85rem; display: flex; align-items: center; gap: 4px; }
+    .stat-change.good { color: var(--accent); }
+
+    /* Tables & Forms */
+    .data-card { background: var(--white); padding: 20px; border-radius: var(--radius); border: 1px solid var(--border); margin-bottom: 20px; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+    .card-header h2 { font-size: 1rem; color: var(--sidebar); }
+    
+    .table-responsive { overflow-x: auto; margin: 0 -20px; }
+    table { width: 100%; border-collapse: collapse; min-width: 800px; }
+    th, td { text-align: left; padding: 12px 20px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    th { color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; background: #f8fafc; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f8fbff; }
+
+    .badge { padding: 4px 10px; border-radius: 99px; font-weight: 600; font-size: 0.75rem; display: inline-block; text-align: center; min-width: 70px;}
+    .st-Diterima { background: var(--st-diterima); color: var(--c-diterima); }
+    .st-Dicuci { background: var(--st-dicuci); color: var(--c-dicuci); }
+    .st-Selesai { background: var(--st-selesai); color: var(--c-selesai); }
+    .st-Diambil { background: var(--st-diambil); color: var(--c-diambil); }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-bottom: 15px; }
+    .form-group label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+    input, select, textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; }
+    input:focus, select:focus { outline: 2px solid var(--sidebar-active); border-color: var(--sidebar-active); }
+    
+    /* Buttons */
+    .btn { padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.85rem; border: none; transition: 0.2s; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; justify-content: center; }
+    .btn-primary { background: var(--sidebar); color: var(--white); }
+    .btn-primary:hover { background: var(--sidebar-active); }
+    .btn-accent { background: var(--accent); color: var(--white); }
+    .btn-accent:hover { background: var(--accent-hover); }
+    .btn-sm { padding: 6px 12px; font-size: 0.75rem; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-main); }
+    .btn-outline:hover { background: #f1f5f9; }
+
+    /* Utilities */
+    .hidden { display: none !important; }
+    .text-right { text-align: right; }
+    .mb-20 { margin-bottom: 20px; }
+    .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+    .modal.open { display: flex; }
+    .modal-content { background: var(--white); width: 100%; max-width: 500px; border-radius: var(--radius); padding: 25px; max-height: 90vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .close-modal { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted); }
+
+    @media (max-width: 768px) {
+      .sidebar { width: 80px; padding: 15px; }
+      .logo { font-size: 1.5rem; text-align: center; }
+      .logo span { display: none; }
+      .nav-item { padding: 12px; justify-content: center; }
+      .nav-item span { display: none; }
+      .main-content header { padding: 15px 20px; }
+      .content-view { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Sidebar Navigasi -->
+  <nav class="sidebar">
+    <a href="#" class="logo">L<span>aundry_GMSK</span></a>
+    <a href="#" class="nav-item active" onclick="app.router('dashboard')">
+      <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+      <span>Dashboard</span>
+    </a>
+    <a href="#" class="nav-item" onclick="app.router('pos')">
+      <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+      <span>Kasir (POS)</span>
+    </a>
+    <a href="#" class="nav-item" onclick="app.router('orders')">
+      <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6 4h.01M9 16h.01"></path></svg>
+      <span>Pesanan Aktif</span>
+    </a>
+    <a href="#" class="nav-item" onclick="app.router('customers')">
+      <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+      <span>Pelanggan</span>
+    </a>
+    <a href="#" class="nav-item" onclick="app.router('settings')">
+      <svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+      <span>Setting Harga</span>
+    </a>
+  </nav>
+
+  <!-- Main Content Area -->
+  <div class="main-content">
+    <header>
+      <h1 id="pageTitle">Dashboard</h1>
+      <div class="header-user">
+        <span>Admin GMSK</span>
+        <div class="avatar">A</div>
+      </div>
+    </header>
+
+    <!-- VIEW: DASHBOARD RINGKASAN -->
+    <div id="view-dashboard" class="content-view active">
+      <div class="stats-grid" id="dashboardStats"></div>
+      <div class="data-card">
+        <div class="card-header">
+          <h2>Pesanan Terbaru</h2>
+          <a href="#" class="btn btn-outline btn-sm" onclick="app.router('orders')">Lihat Semua</a>
+        </div>
+        <div class="table-responsive">
+          <table id="dashboardRecentOrders">
+            <thead><tr><th>ID</th><th>Pelanggan</th><th>Layanan</th><th>Total</th><th>Status</th></tr></thead>
+            <tbody id="dashboardRecentOrdersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW: TRANSAKSI POS -->
+    <div id="view-pos" class="content-view">
+      <div class="data-card">
+        <form id="posForm" class="form-grid">
+          <div class="form-group">
+            <label>Pilih Pelanggan</label>
+            <select id="posCustomer" required></select>
+          </div>
+          <div class="form-group">
+            <label>Pilih Layanan</label>
+            <select id="posService" required onchange="app.calculateTotal()"></select>
+          </div>
+          <div class="form-group">
+            <label>Berat (Kg)</label>
+            <input type="number" id="posWeight" step="0.1" min="0.1" required oninput="app.calculateTotal()" placeholder="3.0">
+          </div>
+          <div class="form-group">
+            <label>Total Biaya</label>
+            <input type="text" id="posTotalDisplay" readonly value="Rp 0">
+          </div>
+          <div class="form-group">
+            <label>Petugas</label>
+            <select id="posPetugas" required></select>
+          </div>
+          <div class="form-group" style="display:flex; align-items:end;">
+            <button type="submit" class="btn btn-accent" style="width:100%;">Proses Transaksi & Bayar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- VIEW: PESANAN AKTIF -->
+    <div id="view-orders" class="content-view">
+      <div class="view-header">
+        <h2 class="view-title">Daftar Pesanan Real-Time</h2>
+        <button class="btn btn-primary" onclick="app.openModal('order')">+ Pesanan Baru</button>
+      </div>
+      <div class="data-card">
+        <div class="table-responsive">
+          <table>
+            <thead><tr><th>ID</th><th>Tanggal</th><th>Pelanggan</th><th>Layanan</th><th>Berat</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody id="ordersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW: PELANGGAN -->
+    <div id="view-customers" class="content-view">
+      <div class="view-header">
+        <h2 class="view-title">Data Pelanggan</h2>
+        <button class="btn btn-primary" onclick="app.openModal('customer')">+ Tambah Pelanggan</button>
+      </div>
+      <div class="data-card">
+        <div class="table-responsive">
+          <table>
+            <thead><tr><th>Nama</th><th>No HP</th><th>Alamat</th></tr></thead>
+            <tbody id="customersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW: SETTING HARGA & PETUGAS -->
+    <div id="view-settings" class="content-view">
+       <div class="view-header">
+        <h2 class="view-title">Setting Layanan & Data Petugas</h2>
+      </div>
+      <div class="data-card mb-20">
+        <div class="card-header"><h2>Daftar Layanan</h2> <button class="btn btn-primary btn-sm" onclick="app.openModal('service')">+ Layanan</button></div>
+        <div class="table-responsive"><table id="servicesTable"><thead><tr><th>ID</th><th>Nama</th><th>Harga/Kg</th><th>Estimasi</th><th>Aksi</th></tr></thead><tbody id="servicesTableBody"></tbody></table></div>
+      </div>
+      <div class="data-card">
+        <div class="card-header"><h2>Data Petugas</h2> <button class="btn btn-primary btn-sm" onclick="app.openModal('petugas')">+ Petugas</button></div>
+         <div class="table-responsive"><table id="petugasTable"><thead><tr><th>ID</th><th>Nama</th><th>No HP</th><th>Aksi</th></tr></thead><tbody id="petugasTableBody"></tbody></table></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- MODAL FORM GLOBAL -->
+  <div class="modal" id="globalModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalTitle">Form</h2>
+        <button class="close-modal" onclick="app.closeModal()">&times;</button>
+      </div>
+      <div id="modalBody">
+        <!-- Form akan diinject oleh JS -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- LOGIKA APLIKASI (JS) ---
+
+    const STORAGE_KEY = 'laundry_gmsk_db_v2';
+    const STATUS_FLOW = ['Diterima', 'Dicuci', 'Selesai', 'Diambil'];
+
+    // Database Lokal (Inisialisasi Data Awal Sesuai Skrip Anda)
+    let db = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+      pelanggan: [
+        { id_pelanggan: 'PLG001', nama: 'Elsa', no_hp: '081234567890', alamat: 'Perumahan GMSK Blok A' },
+        { id_pelanggan: 'PLG002', nama: 'Anna', no_hp: '082345678901', alamat: 'Perumahan GMSK Blok B' },
+        { id_pelanggan: 'PLG003', nama: 'Kristoff', no_hp: '085712345678', alamat: 'Perumahan GMSK Blok C' },
+        { id_pelanggan: 'PLG004', nama: 'Olaf', no_hp: '081298765432', alamat: 'Perumahan GMSK Blok D' }
+      ],
+      petugas: [
+        { id_petugas: 'PTG001', nama: 'Sven', no_hp: '081298765432' }
+      ],
+      layanan: [
+        { id_layanan: 'LYN001', nama_layanan: 'Reguler', harga_per_kg: 7000, estimasi_waktu: '2-3 hari' },
+        { id_layanan: 'LYN002', nama_layanan: 'Express', harga_per_kg: 12000, estimasi_waktu: '1 hari' },
+        { id_layanan: 'LYN003', nama_layanan: 'Kilat', harga_per_kg: 15000, estimasi_waktu: '12 jam' }
+      ],
+      transaksi: [
+        { id_transaksi: 'TRX001', id_pelanggan: 'PLG001', id_petugas: 'PTG001', id_layanan: 'LYN001', tanggal: '2026-11-16', berat_cucian: 3.00, total_biaya: 21000, status: 'Diterima', metode: 'Tunai' },
+        { id_transaksi: 'TRX002', id_pelanggan: 'PLG002', id_petugas: 'PTG001', id_layanan: 'LYN002', tanggal: '2026-11-16', berat_cucian: 2.50, total_biaya: 30000, status: 'Dicuci', metode: 'Transfer' },
+        { id_transaksi: 'TRX003', id_pelanggan: 'PLG003', id_petugas: 'PTG001', id_layanan: 'LYN001', tanggal: '2026-11-16', berat_cucian: 4.00, total_biaya: 28000, status: 'Selesai', metode: 'Tunai' },
+        { id_transaksi: 'TRX004', id_pelanggan: 'PLG004', id_petugas: 'PTG001', id_layanan: 'LYN003', tanggal: '2026-11-16', berat_cucian: 2.00, total_biaya: 30000, status: 'Diambil', metode: 'QRIS' }
+      ],
+      // DetailCucian & Pembayaran digabung ke Transaksi untuk simplicity di UI, tapi skema tetap jalan jika ingin dipisah.
+    };
+
+    // Helper Functions
+    const formatRupiah = (num) => 'Rp ' + Number(num).toLocaleString('id-ID');
+    const generateId = (prefix, list) => {
+        const maxId = list.length > 0 ? Math.max(...list.map(x => parseInt(x[Object.keys(x)[0]].replace(prefix, '')))) : 0;
+        return prefix + String(maxId + 1).padStart(3, '0');
+    };
+
+    // Main App Object
+    const app = {
+      activeView: 'dashboard',
+
+      init: () => {
+        app.renderAll();
+        app.router('dashboard');
+      },
+
+      save: () => localStorage.setItem(STORAGE_KEY, JSON.stringify(db)),
+
+      router: (viewName) => {
+        app.activeView = viewName;
+        document.querySelectorAll('.content-view').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+        document.getElementById(`view-${viewName}`).classList.add('active');
+        document.querySelector(`[onclick="app.router('${viewName}')"]`).classList.add('active');
+        document.getElementById('pageTitle').textContent = viewName.charAt(0).toUpperCase() + viewName.slice(1);
+        app.renderAll();
+      },
+
+      renderAll: () => {
+        app.renderDashboard();
+        app.renderOrders();
+        app.renderCustomers();
+        app.renderSettings();
+        app.populateSelects();
+      },
+
+      // --- RENDER DASHBOARD ---
+      renderDashboard: () => {
+        const todayTrx = db.transaksi.filter(t => t.tanggal === new Date().toISOString().slice(0, 10));
+        const monthlyOmzet = db.transaksi.reduce((acc,t) => acc + t.total_biaya, 0); // Simple total
+
+        document.getElementById('dashboardStats').innerHTML = `
+          <div class="stat-card"><div class="stat-label">Pesanan Hari Ini</div><div class="stat-value">${todayTrx.length}</div><div class="stat-change good">4.75% vs kemarin</div></div>
+          <div class="stat-card"><div class="stat-label">Pendapatan Bulan Ini</div><div class="stat-value">${formatRupiah(monthlyOmzet)}</div></div>
+          <div class="stat-card"><div class="stat-label">Pesanan Aktif</div><div class="stat-value">${db.transaksi.filter(t => t.status !== 'Diambil').length}</div></div>
+          <div class="stat-card"><div class="stat-label">Pelanggan Baru</div><div class="stat-value">${db.pelanggan.length}</div></div>
+        `;
+
+        const tbody = document.getElementById('dashboardRecentOrdersBody');
+        tbody.innerHTML = db.transaksi.slice(-5).reverse().map(t => {
+          const p = db.pelanggan.find(x=>x.id_pelanggan === t.id_pelanggan);
+          const l = db.layanan.find(x=>x.id_layanan === t.id_layanan);
+          return `<tr><td>${t.id_transaksi}</td><td>${p?.nama}</td><td>${l?.nama_layanan}</td><td>${formatRupiah(t.total_biaya)}</td><td><span class="badge st-${t.status}">${t.status}</span></td></tr>`;
+        }).join('');
+      },
+
+      // --- RENDER POS (KASIR) ---
+      populateSelects: () => {
+        document.getElementById('posCustomer').innerHTML = db.pelanggan.map(p => `<option value="${p.id_pelanggan}">${p.nama}</option>`).join('');
+        document.getElementById('posService').innerHTML = db.layanan.map(l => `<option value="${l.id_layanan}" data-harga="${l.harga_per_kg}">${l.nama_layanan} - ${formatRupiah(l.harga_per_kg)}/kg</option>`).join('');
+        document.getElementById('posPetugas').innerHTML = db.petugas.map(pt => `<option value="${pt.id_petugas}">${pt.nama}</option>`).join('');
+      },
+
+      calculateTotal: () => {
+        const serviceSelect = document.getElementById('posService');
+        const weight = document.getElementById('posWeight').value;
+        const price = serviceSelect.options[serviceSelect.selectedIndex].dataset.harga;
+        const total = (price * weight) || 0;
+        document.getElementById('posTotalDisplay').value = formatRupiah(total);
+        return total;
+      },
+
+      processPos: (e) => {
+        e.preventDefault();
+        const total = app.calculateTotal();
+        if(total <= 0) { alert('Total tidak valid'); return; }
+
+        const newTrx = {
+          id_transaksi: generateId('TRX', db.transaksi),
+          id_pelanggan: document.getElementById('posCustomer').value,
+          id_petugas: document.getElementById('posPetugas').value,
+          id_layanan: document.getElementById('posService').value,
+          tanggal: new Date().toISOString().slice(0, 10),
+          berat_cucian: parseFloat(document.getElementById('posWeight').value),
+          total_biaya: total,
+          status: 'Diterima',
+          metode: 'Tunai' // Default di POS
+        };
+
+        db.transaksi.push(newTrx);
+        app.save();
+        document.getElementById('posForm').reset();
+        app.calculateTotal();
+        alert('Transaksi Berhasil!');
+        app.router('orders');
+      },
+
+      // --- RENDER PESANAN ---
+      renderOrders: () => {
+        const tbody = document.getElementById('ordersTableBody');
+        tbody.innerHTML = db.transaksi.slice().reverse().map(t => {
+            const p = db.pelanggan.find(x=>x.id_pelanggan === t.id_pelanggan);
+            const l = db.layanan.find(x=>x.id_layanan === t.id_layanan);
+            const statusBtns = STATUS_FLOW.map(s => `<button class="btn btn-outline btn-sm ${t.status === s ? 'hidden': ''}" onclick="app.updateStatus('${t.id_transaksi}','${s}')">${s}</button>`).join('');
+            return `<tr>
+              <td><strong>${t.id_transaksi}</strong></td>
+              <td>${t.tanggal}</td>
+              <td>${p?.nama}</td>
+              <td>${l?.nama_layanan}</td>
+              <td>${t.berat_cucian} Kg</td>
+              <td>${formatRupiah(t.total_biaya)}</td>
+              <td><span class="badge st-${t.status}">${t.status}</span></td>
+              <td><div style="display:flex; gap:5px;">${statusBtns}</div></td>
+            </tr>`;
+        }).join('');
+      },
+
+      updateStatus: (idTrx, newStatus) => {
+        const trx = db.transaksi.find(t => t.id_transaksi === idTrx);
+        if(trx) {
+            trx.status = newStatus;
+            app.save();
+        }
+      },
+
+      // --- RENDER PELANGGAN ---
+      renderCustomers: () => {
+         const tbody = document.getElementById('customersTableBody');
+         tbody.innerHTML = db.pelanggan.map(p => `<tr><td><strong>${p.nama}</strong></td><td>${p.no_hp}</td><td>${p.alamat}</td></tr>`).join('');
+      },
+
+      // --- RENDER SETTINGS ---
+      renderSettings: () => {
+        const svcBody = document.getElementById('servicesTableBody');
+        svcBody.innerHTML = db.layanan.map(l => `<tr><td>${l.id_layanan}</td><td>${l.nama_layanan}</td><td>${formatRupiah(l.harga_per_kg)}</td><td>${l.estimasi_waktu}</td>
+          <td><button class="btn btn-outline btn-sm" onclick="app.deleteItem('layanan','${l.id_layanan}')">Hapus</button></td></tr>`).join('');
+
+        const ptgBody = document.getElementById('petugasTableBody');
+        ptgBody.innerHTML = db.petugas.map(pt => `<tr><td>${pt.id_petugas}</td><td>${pt.nama}</td><td>${pt.no_hp}</td>
+          <td><button class="btn btn-outline btn-sm" onclick="app.deleteItem('petugas','${pt.id_petugas}')">Hapus</button></td></tr>`).join('');
+      },
+
+      deleteItem: (type, id) => {
+          if(!confirm('Yakin hapus data ini?')) return;
+          const idKey = type === 'layanan' ? 'id_layanan' : 'id_petugas';
+          db[type] = db[type].filter(x => x[idKey] !== id);
+          app.save();
+      },
+
+      // --- GLOBAL MODAL LOGIC ---
+      openModal: (type) => {
+        const modal = document.getElementById('globalModal');
+        const body = document.getElementById('modalBody');
+        const title = document.getElementById('modalTitle');
+        modal.classList.add('open');
+        body.innerHTML = ''; // Clear
+
+        if(type === 'customer') {
+            title.textContent = 'Tambah Pelanggan Baru';
+            body.innerHTML = `
+                <form onsubmit="app.saveItem(event, 'customer')">
+                    <div class="form-group"><label>Nama</label><input type="text" name="nama" required></div>
+                    <div class="form-group"><label>No HP</label><input type="text" name="no_hp" required></div>
+                    <div class="form-group"><label>Alamat</label><textarea name="alamat" required></textarea></div>
+                    <button type="submit" class="btn btn-primary" style="width:100%;">Simpan</button>
+                </form>`;
+        } else if (type === 'service') {
+            title.textContent = 'Tambah Layanan Baru';
+            body.innerHTML = `
+                <form onsubmit="app.saveItem(event, 'layanan')">
+                    <div class="form-group"><label>Nama Layanan</label><input type="text" name="nama_layanan" required></div>
+                    <div class="form-group"><label>Harga Per Kg</label><input type="number" name="harga_per_kg" required></div>
+                    <div class="form-group"><label>Estimasi Waktu</label><input type="text" name="estimasi_waktu" required placeholder="1 hari"></div>
+                    <button type="submit" class="btn btn-primary" style="width:100%;">Simpan</button>
+                </form>`;
+        } else if (type === 'petugas') {
+             title.textContent = 'Tambah Petugas Baru';
+             body.innerHTML = `
+                <form onsubmit="app.saveItem(event, 'petugas')">
+                    <div class="form-group"><label>Nama</label><input type="text" name="nama" required></div>
+                    <div class="form-group"><label>No HP</label><input type="text" name="no_hp" required></div>
+                    <button type="submit" class="btn btn-primary" style="width:100%;">Simpan</button>
+                </form>`;
+        } else if (type === 'order') {
+            // Modal ini mengarahkan ke POS
+            title.textContent = 'Buat Pesanan';
+            body.innerHTML = `<p>Silakan gunakan menu <strong>Kasir (POS)</strong> di samping untuk membuat pesanan baru.</p>
+                              <button class="btn btn-primary" onclick="app.router('pos'); app.closeModal();">Ke Menu Kasir</button>`;
+        }
+      },
+
+      closeModal: () => {
+        document.getElementById('globalModal').classList.remove('open');
+      },
+
+      saveItem: (e, type) => {
+        e.preventDefault();
+        const formData = new FormData(e.target);
+        const data = Object.fromEntries(formData.entries());
+
+        if(type === 'customer') {
+            data.id_pelanggan = generateId('PLG', db.pelanggan);
+            db.pelanggan.push(data);
+        } else if (type === 'layanan') {
+            data.id_layanan = generateId('LYN', db.layanan);
+            data.harga_per_kg = parseInt(data.harga_per_kg);
+            db.layanan.push(data);
+        } else if (type === 'petugas') {
+            data.id_petugas = generateId('PTG', db.petugas);
+            db.petugas.push(data);
+        }
+
+        app.save();
+        app.closeModal();
+        alert('Data berhasil ditambahkan!');
+      }
+
+    };
+
+    // Event Listener untuk POS
+    document.getElementById('posForm').addEventListener('submit', app.processPos);
+
+    // Jalankan Aplikasi
+    app.init();
+
+  </script>
+</body>
+</html>
